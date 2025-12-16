@@ -1,0 +1,106 @@
+{
+  "type": "record",
+  "name": "SpeechUtterance",
+  "namespace": "com.speech.model.avro",
+  "doc": "Multi-modal speech utterance data from CMU Arctic dataset for environmental reporting system",
+  "fields": [
+    {
+      "name": "utteranceId",
+      "type": "string",
+      "doc": "Unique identifier (e.g., arctic_a0001)"
+    },
+    {
+      "name": "text",
+      "type": "string",
+      "doc": "Transcription text of the utterance"
+    },
+    {
+      "name": "speaker",
+      "type": "string",
+      "default": "CLB",
+      "doc": "Speaker identifier"
+    },
+    {
+      "name": "durationSeconds",
+      "type": "double",
+      "doc": "Total duration in seconds"
+    },
+    {
+      "name": "numPhonemes",
+      "type": "int",
+      "doc": "Total number of phonemes in the utterance"
+    },
+    {
+      "name": "speakingRate",
+      "type": "double",
+      "doc": "Phonemes per second"
+    },
+    {
+      "name": "phonemes",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Phoneme",
+          "fields": [
+            {"name": "label", "type": "string"},
+            {"name": "timestamp", "type": "double"},
+            {"name": "duration", "type": "double"}
+          ]
+        }
+      },
+      "doc": "Array of phoneme labels with timing information"
+    },
+    {
+      "name": "pitchStats",
+      "type": {
+        "type": "record",
+        "name": "PitchStatistics",
+        "fields": [
+          {"name": "mean", "type": "double"},
+          {"name": "std", "type": "double"},
+          {"name": "min", "type": "double"},
+          {"name": "max", "type": "double"},
+          {"name": "numPitchMarks", "type": "int"}
+        ]
+      },
+      "doc": "Pitch statistics extracted from pitch marks"
+    },
+    {
+      "name": "mfccFeatures",
+      "type": {
+        "type": "array",
+        "items": "double"
+      },
+      "doc": "Mel-frequency cepstral coefficients (first 13 coefficients averaged)"
+    },
+    {
+      "name": "sustainabilityKeywords",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "doc": "Environmental/sustainability keywords found in text"
+    },
+    {
+      "name": "audioFilePath",
+      "type": "string",
+      "doc": "Path to WAV file"
+    },
+    {
+      "name": "timestamp",
+      "type": "long",
+      "logicalType": "timestamp-millis",
+      "doc": "Event timestamp in milliseconds since epoch"
+    },
+    {
+      "name": "metadata",
+      "type": {
+        "type": "map",
+        "values": "string"
+      },
+      "default": {},
+      "doc": "Additional metadata fields"
+    }
+  ]
+}

@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech Analytics - Lambda Architecture</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .stat-label {
+            color: #999;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .chart-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .chart-card h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .status-live {
+            background: #4ade80;
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+        }
+
+        #keyword-cloud {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            padding: 20px;
+            min-height: 150px;
+        }
+
+        .keyword {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 20px;
+            font-weight: 500;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .latest-utterances {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .utterance-item {
+            padding: 15px;
+            border-left: 4px solid #667eea;
+            background: #f8f9fa;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+
+        .utterance-id {
+            color: #667eea;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .utterance-text {
+            margin: 8px 0;
+            color: #333;
+        }
+
+        .utterance-meta {
+            font-size: 0.85em;
+            color: #999;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🎙️ Speech Analytics Dashboard</h1>
+            <p>Lambda Architecture for Sustainable Development</p>
+            <span class="status-badge status-live" id="connection-status">● LIVE</span>
+        </div>
+
+        <!-- Real-time Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-label">Total Utterances</div>
+                <div class="stat-value" id="total-utterances">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Duration</div>
+                <div class="stat-value" id="avg-duration">0.0s</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Speaking Rate</div>
+                <div class="stat-value" id="avg-speaking-rate">0.0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Pitch</div>
+                <div class="stat-value" id="avg-pitch">0.0 Hz</div>
+            </div>
+        </div>
+
+        <!-- Latest Utterances -->
+        <div class="latest-utterances">
+            <h3>Latest Utterances</h3>
+            <div id="utterances-list"></div>
+        </div>
+
+        <!-- Sustainability Keywords Cloud -->
+        <div class="chart-card">
+            <h3>🌱 Sustainability Keywords</h3>
+            <div id="keyword-cloud"></div>
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>📊 Duration Distribution</h3>
+                <canvas id="duration-chart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>📈 Speaking Rate Over Time</h3>
+                <canvas id="speaking-rate-chart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>🎵 Pitch Distribution</h3>
+                <canvas id="pitch-chart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3>⏱️ Utterances Timeline</h3>
+                <canvas id="timeline-chart"></canvas>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Powered by Kafka KRaft + Spark Structured Streaming + Cassandra + HDFS</p>
+            <p>CMU Arctic Dataset | Multi-Modal Speech Processing</p>
+        </div>
+    </div>
+
+    <script>
+        // WebSocket connection
+        let stompClient = null;
+        let utterancesData = [];
+        let keywordsMap = new Map();
+
+        // Initialize charts
+        const durationChart = new Chart(document.getElementById('duration-chart'), {
+            type: 'bar',
+            data: {
+                labels: ['0-2s', '2-4s', '4-6s', '6-8s', '8s+'],
+                datasets: [{
+                    label: 'Count',
+                    data: [0, 0, 0, 0, 0],
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: true }
+        });
+
+        const speakingRateChart = new Chart(document.getElementById('speaking-rate-chart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Phonemes/Second',
+                    data: [],
+                    borderColor: 'rgba(118, 75, 162, 1)',
+                    backgroundColor: 'rgba(118, 75, 162, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: { x: { display: false } }
+            }
+        });
+
+        const pitchChart = new Chart(document.getElementById('pitch-chart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Mean Pitch (Hz)',
+                    data: [],
+                    borderColor: 'rgba(74, 222, 128, 1)',
+                    backgroundColor: 'rgba(74, 222, 128, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: { x: { display: false } }
+            }
+        });
+
+        const timelineChart = new Chart(document.getElementById('timeline-chart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Utterances Count',
+                    data: [],
+                    borderColor: 'rgba(234, 102, 102, 1)',
+                    backgroundColor: 'rgba(234, 102, 102, 0.1)',
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true
+            }
+        });
+
+        // Connect to WebSocket
+        function connect() {
+            const socket = new SockJS('/ws');
+            stompClient = Stomp.over(socket);
+
+            stompClient.connect({}, function (frame) {
+                console.log('Connected: ' + frame);
+                document.getElementById('connection-status').textContent = '● LIVE';
+
+                // Subscribe to utterance updates
+                stompClient.subscribe('/topic/utterances', function (message) {
+                    const utterance = JSON.parse(message.body);
+                    updateDashboard(utterance);
+                });
+            }, function (error) {
+                console.log('Connection error:', error);
+                document.getElementById('connection-status').textContent = '● DISCONNECTED';
+                document.getElementById('connection-status').classList.remove('status-live');
+                setTimeout(connect, 5000); // Reconnect
+            });
+        }
+
+        // Update dashboard with new data
+        function updateDashboard(utterance) {
+            utterancesData.push(utterance);
+            if (utterancesData.length > 50) utterancesData.shift();
+
+            // Update stats
+            updateStats();
+
+            // Update latest utterances
+            updateLatestUtterances(utterance);
+
+            // Update keywords
+            updateKeywords(utterance.sustainabilityKeywords);
+
+            // Update charts
+            updateCharts();
+        }
+
+        function updateStats() {
+            const count = utterancesData.length;
+            const avgDuration = utterancesData.reduce((sum, u) => sum + u.durationSeconds, 0) / count;
+            const avgRate = utterancesData.reduce((sum, u) => sum + u.speakingRate, 0) / count;
+            const avgPitch = utterancesData.reduce((sum, u) => sum + u.meanPitch, 0) / count;
+
+            document.getElementById('total-utterances').textContent = count;
+            document.getElementById('avg-duration').textContent = avgDuration.toFixed(2) + 's';
+            document.getElementById('avg-speaking-rate').textContent = avgRate.toFixed(2);
+            document.getElementById('avg-pitch').textContent = avgPitch.toFixed(1) + ' Hz';
+        }
+
+        function updateLatestUtterances(utterance) {
+            const list = document.getElementById('utterances-list');
+            const item = document.createElement('div');
+            item.className = 'utterance-item';
+            item.innerHTML = `
+                <div class="utterance-id">${utterance.utteranceId}</div>
+                <div class="utterance-text">"${utterance.text}"</div>
+                <div class="utterance-meta">
+                    Duration: ${utterance.durationSeconds.toFixed(2)}s | 
+                    Rate: ${utterance.speakingRate.toFixed(2)} ph/s | 
+                    Pitch: ${utterance.meanPitch.toFixed(1)} Hz
+                </div>
+            `;
+            list.insertBefore(item, list.firstChild);
+
+            // Keep only last 5
+            while (list.children.length > 5) {
+                list.removeChild(list.lastChild);
+            }
+        }
+
+        function updateKeywords(keywords) {
+            if (!keywords || keywords.length === 0) return;
+
+            keywords.forEach(keyword => {
+                keywordsMap.set(keyword, (keywordsMap.get(keyword) || 0) + 1);
+            });
+
+            const cloud = document.getElementById('keyword-cloud');
+            cloud.innerHTML = '';
+
+            // Sort by frequency and show top 15
+            const sorted = Array.from(keywordsMap.entries())
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 15);
+
+            sorted.forEach(([keyword, count]) => {
+                const span = document.createElement('span');
+                span.className = 'keyword';
+                span.textContent = `${keyword} (${count})`;
+                span.style.fontSize = `${Math.min(1.5, 0.8 + count * 0.1)}em`;
+                cloud.appendChild(span);
+            });
+        }
+
+        function updateCharts() {
+            // Duration distribution
+            const bins = [0, 0, 0, 0, 0];
+            utterancesData.forEach(u => {
+                const d = u.durationSeconds;
+                if (d < 2) bins[0]++;
+                else if (d < 4) bins[1]++;
+                else if (d < 6) bins[2]++;
+                else if (d < 8) bins[3]++;
+                else bins[4]++;
+            });
+            durationChart.data.datasets[0].data = bins;
+            durationChart.update('none');
+
+            // Speaking rate over time
+            const last20 = utterancesData.slice(-20);
+            speakingRateChart.data.labels = last20.map((u, i) => i);
+            speakingRateChart.data.datasets[0].data = last20.map(u => u.speakingRate);
+            speakingRateChart.update('none');
+
+            // Pitch over time
+            pitchChart.data.labels = last20.map((u, i) => i);
+            pitchChart.data.datasets[0].data = last20.map(u => u.meanPitch);
+            pitchChart.update('none');
+
+            // Timeline
+            timelineChart.data.labels.push(new Date().toLocaleTimeString());
+            timelineChart.data.datasets[0].data.push(utterancesData.length);
+            if (timelineChart.data.labels.length > 30) {
+                timelineChart.data.labels.shift();
+                timelineChart.data.datasets[0].data.shift();
+            }
+            timelineChart.update('none');
+        }
+
+        // Start connection
+        connect();
+
+        // Simulate data for demo if WebSocket fails
+        setTimeout(() => {
+            if (utterancesData.length === 0) {
+                console.log('No data received, generating demo data');
+                setInterval(() => {
+                    const demoData = {
+                        utteranceId: 'arctic_a' + Math.floor(Math.random() * 1000),
+                        text: 'Demo utterance for testing',
+                        durationSeconds: 2 + Math.random() * 4,
+                        speakingRate: 10 + Math.random() * 5,
+                        meanPitch: 150 + Math.random() * 100,
+                        sustainabilityKeywords: ['climate', 'energy', 'nature'][Math.floor(Math.random() * 3)]
+                            ? [['climate', 'energy', 'nature'][Math.floor(Math.random() * 3)]]
+                            : []
+                    };
+                    updateDashboard(demoData);
+                }, 3000);
+            }
+        }, 5000);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,10 @@
+.vscode
+*.mmd
+*.log
+*.aux
+*.out
+target/
+build/
+*.md
+*.pak
+!README.md

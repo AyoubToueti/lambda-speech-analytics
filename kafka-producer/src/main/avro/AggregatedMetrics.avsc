@@ -1,0 +1,78 @@
+{
+  "type": "record",
+  "name": "AggregatedMetrics",
+  "namespace": "com.speech.model.avro",
+  "doc": "Batch layer aggregated statistics computed from HDFS",
+  "fields": [
+    {
+      "name": "batchId",
+      "type": "string",
+      "doc": "Unique batch identifier with timestamp"
+    },
+    {
+      "name": "computationTime",
+      "type": "long",
+      "logicalType": "timestamp-millis",
+      "doc": "When this batch was computed"
+    },
+    {
+      "name": "totalUtterances",
+      "type": "long",
+      "doc": "Total number of utterances processed"
+    },
+    {
+      "name": "avgDuration",
+      "type": "double",
+      "doc": "Average utterance duration in seconds"
+    },
+    {
+      "name": "avgSpeakingRate",
+      "type": "double",
+      "doc": "Average speaking rate (phonemes/second)"
+    },
+    {
+      "name": "avgPitch",
+      "type": "double",
+      "doc": "Average pitch across all utterances"
+    },
+    {
+      "name": "minDuration",
+      "type": "double",
+      "doc": "Minimum utterance duration"
+    },
+    {
+      "name": "maxDuration",
+      "type": "double",
+      "doc": "Maximum utterance duration"
+    },
+    {
+      "name": "totalPhonemes",
+      "type": "long",
+      "doc": "Total phonemes across all utterances"
+    },
+    {
+      "name": "mostCommonKeywords",
+      "type": {
+        "type": "map",
+        "values": "int"
+      },
+      "doc": "Top sustainability keywords with counts"
+    },
+    {
+      "name": "durationDistribution",
+      "type": {
+        "type": "map",
+        "values": "int"
+      },
+      "doc": "Distribution of utterance durations in bins"
+    },
+    {
+      "name": "topPhonemes",
+      "type": {
+        "type": "map",
+        "values": "int"
+      },
+      "doc": "Most common phonemes with counts"
+    }
+  ]
+}
